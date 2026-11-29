@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0d1120">
+<title>משכו בחוט</title>
+<style>
+  :root { --bg: #0d1120; --ink: #eaeefb; --muted: #9aa3c2; --brass: #e2b65a; --on: #7dffb4; --off: #ff6a5e; }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--ink); overflow: hidden; overscroll-behavior: none;
+    font-family: 'Heebo', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  svg { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+  .hud { position: fixed; left: 0; right: 0; bottom: 0; padding: 18px 20px calc(22px + env(safe-area-inset-bottom, 0px)); text-align: center; pointer-events: none; }
+  .hud h1 { margin: 0 0 6px; font-size: 1.7rem; font-weight: 800; }
+  .hud p { margin: 0; color: var(--muted); font-size: 1rem; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; padding: 6px 14px; border-radius: 999px; background: #171c2e; border: 1px solid #2b3354; font-size: .95rem; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+  .dot.on { background: var(--on); box-shadow: 0 0 8px var(--on); }
+  .dot.off { background: var(--off); }
+</style>
+</head>
+<body>
+<svg id="s" aria-label="חוט משיכה של מאוורר תקרה">
+  <defs>
+    <radialGradient id="knob" cx="0.35" cy="0.3" r="0.8"><stop offset="0" stop-color="#fff0c2"/><stop offset=".5" stop-color="#e2b65a"/><stop offset="1" stop-color="#8a6420"/></radialGradient>
+    <radialGradient id="glow" cx="0.5" cy="0" r="0.7"><stop offset="0" stop-color="#3a4a86" stop-opacity=".55"/><stop offset="1" stop-color="#3a4a86" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect id="halo" x="0" y="0" width="100%" height="60%" fill="url(#glow)"/>
+  <g id="fan">
+    <rect x="-34" y="-96" width="68" height="12" rx="6" fill="#2b3354"/>
+    <rect x="-5" y="-86" width="10" height="64" fill="#3d4870"/>
+    <g transform="scale(1 0.34)"><g id="blades" fill="#9fb0e8"></g><circle id="disc" r="10" fill="#9fb0e8" opacity="0"/></g>
+    <ellipse cx="0" cy="0" rx="30" ry="14" fill="#d6dcf5"/>
+    <ellipse cx="0" cy="6" rx="18" ry="8" fill="#b9c2e6"/>
+  </g>
+  <line id="cord" stroke="#e8d7a6" stroke-width="5" stroke-linecap="round" stroke-dasharray="0 9"/>
+  <g id="handle">
+    <circle r="46" fill="transparent"/>
+    <rect x="-6" y="-30" width="12" height="16" rx="4" fill="#8a6420"/>
+    <ellipse cx="0" cy="0" rx="20" ry="24" fill="url(#knob)"/>
+  </g>
+</svg>
+<div class="hud">
+  <h1 id="title">משכו בחוט</h1>
+  <p id="sub">משיכה אחת מדליקה את המאוורר, משיכה נוספת מכבה</p>
+  <div class="pill"><span id="dot" class="dot"></span><span id="status">מתחבר...</span></div>
+</div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@ably/pubsub-device@3.3.0/dist/cdn/ably.min.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var NS = 'http://www.w3.org/2000/svg';
+  var svg = $('s'), W = 0, H = 0, cx = 0, fanY = 0, anchorY = 0, restY = 0, bladeR = 100;
+
+  // ---------- layout ----------
+  function layout() {
+    W = window.innerWidth; H = window.innerHeight; cx = W / 2;
+    fanY = Math.max(110, H * 0.17); anchorY = fanY + 12;
+    restY = anchorY + Math.min(H * 0.34, 300);
+    bladeR = Math.min(W * 0.4, 170);
+    $('fan').setAttribute('transform', 'translate(' + cx + ' ' + fanY + ')');
+    var b = $('blades'); b.innerHTML = '';
+    for (var i = 0; i < 4; i++) {
+      var r = document.createElementNS(NS, 'rect');
+      r.setAttribute('x', 22); r.setAttribute('y', -20); r.setAttribute('width', bladeR - 22); r.setAttribute('height', 40); r.setAttribute('rx', 18);
+      r.setAttribute('transform', 'rotate(' + (i * 90) + ')'); b.appendChild(r);
+    }
+    $('disc').setAttribute('r', bladeR);
+    if (!dragging) { x = cx; y = restY; }
+  }
+
+  // ---------- cord physics ----------
+  var x = 0, y = 0, vx = 0, vy = 0, dragging = false, grab = { dx: 0, dy: 0 }, armed = true;
+  var isOn = false, fanSpeed = 0, angle = 0, knownState = false;
+  var MAX_STRETCH = 150, FIRE_AT = 78, REARM_AT = 26;
+
+  function pointerPos(e) { return { x: e.clientX, y: e.clientY }; }
+  svg.addEventListener('pointerdown', function (e) {
+    var p = pointerPos(e);
+    if (Math.hypot(p.x - x, p.y - y) > 90) return;
+    dragging = true; grab.dx = p.x - x; grab.dy = p.y - y; vx = vy = 0;
+    try { svg.setPointerCapture(e.pointerId); } catch (err) {}
+    initAudio();
+  });
+  svg.addEventListener('pointermove', function (e) {
+    if (!dragging) return;
+    var p = pointerPos(e);
+    var raw = (p.y - grab.dy) - restY;
+    var stretch = raw <= 0 ? raw * 0.15 : MAX_STRETCH * (1 - Math.exp(-raw / 110));
+    y = restY + stretch;
+    x = cx + Math.max(-90, Math.min(90, (p.x - grab.dx - cx) * 0.6));
+    if (armed && stretch > FIRE_AT) { armed = false; fire(); }
+    if (!armed && stretch < REARM_AT) armed = true;
+  });
+  function release() { if (dragging) { dragging = false; armed = true; } }
+  svg.addEventListener('pointerup', release); svg.addEventListener('pointercancel', release);
+
+  // ---------- pull ----------
+  var lastFire = 0;
+  function fire() {
+    var now = Date.now(); if (now - lastFire < 500) return; lastFire = now;
+    if (navigator.vibrate) { try { navigator.vibrate(35); } catch (e) {} }
+    click();
+    isOn = !isOn; render();          // optimistic; the display confirms with a "state" message
+    if (chan) chan.publish('pull', { t: now });
+  }
+
+  // ---------- sound ----------
+  var ac = null;
+  function initAudio() { if (ac) return; try { var AC = window.AudioContext || window.webkitAudioContext; ac = new AC(); } catch (e) { ac = null; } }
+  function click() {
+    if (!ac) return;
+    try {
+      var o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'square'; o.frequency.setValueAtTime(1400, ac.currentTime); o.frequency.exponentialRampToValueAtTime(220, ac.currentTime + 0.05);
+      g.gain.setValueAtTime(0.25, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.07);
+      o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + 0.08);
+    } catch (e) {}
+  }
+
+  // ---------- status ----------
+  var linkState = 'connecting';
+  function render() {
+    var dot = $('dot'), st = $('status');
+    if (linkState === 'nokey') { dot.className = 'dot off'; st.textContent = 'חסר מפתח חיבור'; return; }
+    if (linkState !== 'connected') { dot.className = 'dot'; st.textContent = linkState === 'failed' ? 'אין חיבור לאינטרנט' : 'מתחבר...'; return; }
+    if (!knownState) { dot.className = 'dot'; st.textContent = 'מחכה לתצוגה...'; return; }
+    dot.className = isOn ? 'dot on' : 'dot off';
+    st.textContent = isOn ? 'המאוורר פועל' : 'המאוורר כבוי';
+  }
+
+  // ---------- Ably ----------
+  var chan = null;
+  if (!window.ABLY_KEY || !window.AblyPubSub) { linkState = window.AblyPubSub ? 'nokey' : 'failed'; }
+  else {
+    try {
+      var ably = AblyPubSub.createClient({ key: window.ABLY_KEY, clientId: 'phone-' + Math.random().toString(36).slice(2, 8) });
+      chan = ably.channels.get('flying-blanket');
+      chan.subscribe('state', function (m) { knownState = true; isOn = !!(m.data && m.data.on); render(); });
+      ably.connection.on(function (c) {
+        linkState = c.current === 'connected' ? 'connected' : (c.current === 'failed' || c.current === 'suspended' ? 'failed' : 'connecting');
+        if (c.current === 'connected') chan.publish('hello', {});
+        render();
+      });
+    } catch (e) { linkState = 'failed'; }
+  }
+
+  // ---------- loop ----------
+  var prev = performance.now();
+  function frame(now) {
+    var dt = Math.min(0.04, (now - prev) / 1000); prev = now;
+    if (!dragging) {
+      var k = 140, c = 7.5;
+      vx += (-k * (x - cx) - c * vx) * dt; vy += (-k * (y - restY) - c * vy) * dt;
+      x += vx * dt; y += vy * dt;
+    }
+    fanSpeed += ((isOn ? 1 : 0) - fanSpeed) * (1 - Math.exp(-dt * (isOn ? 2.2 : 0.9)));
+    angle += fanSpeed * dt * 900;
+    $('blades').setAttribute('transform', 'rotate(' + (angle % 360).toFixed(1) + ')');
+    $('blades').setAttribute('opacity', (1 - 0.55 * fanSpeed).toFixed(2));
+    $('disc').setAttribute('opacity', (0.22 * fanSpeed).toFixed(2));
+    var cord = $('cord');
+    cord.setAttribute('x1', cx + 14); cord.setAttribute('y1', anchorY);
+    cord.setAttribute('x2', x.toFixed(1)); cord.setAttribute('y2', (y - 26).toFixed(1));
+    $('handle').setAttribute('transform', 'translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ')');
+    requestAnimationFrame(frame);
+  }
+  window.addEventListener('resize', layout);
+  layout(); render(); requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
