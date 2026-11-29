@@ -26,7 +26,7 @@
     <radialGradient id="glow" cx="0.5" cy="0" r="0.7"><stop offset="0" stop-color="#3a4a86" stop-opacity=".55"/><stop offset="1" stop-color="#3a4a86" stop-opacity="0"/></radialGradient>
   </defs>
   <rect id="halo" x="0" y="0" width="100%" height="60%" fill="url(#glow)"/>
-  <g id="fan">
+  <g id="fan" display="none">
     <rect x="-34" y="-96" width="68" height="12" rx="6" fill="#2b3354"/>
     <rect x="-5" y="-86" width="10" height="64" fill="#3d4870"/>
     <g transform="scale(1 0.34)"><g id="blades" fill="#9fb0e8"></g><circle id="disc" r="10" fill="#9fb0e8" opacity="0"/></g>
@@ -57,8 +57,8 @@
   // ---------- layout ----------
   function layout() {
     W = window.innerWidth; H = window.innerHeight; cx = W / 2;
-    fanY = Math.max(110, H * 0.17); anchorY = fanY + 12;
-    restY = anchorY + Math.min(H * 0.34, 300);
+    fanY = -200; anchorY = -12;            // the cord comes straight out of the top edge of the screen
+    restY = Math.min(H * 0.42, 380);
     bladeR = Math.min(W * 0.4, 170);
     $('fan').setAttribute('transform', 'translate(' + cx + ' ' + fanY + ')');
     var b = $('blades'); b.innerHTML = '';
@@ -162,7 +162,7 @@
     $('blades').setAttribute('opacity', (1 - 0.55 * fanSpeed).toFixed(2));
     $('disc').setAttribute('opacity', (0.22 * fanSpeed).toFixed(2));
     var cord = $('cord');
-    cord.setAttribute('x1', cx + 14); cord.setAttribute('y1', anchorY);
+    cord.setAttribute('x1', cx); cord.setAttribute('y1', anchorY);
     cord.setAttribute('x2', x.toFixed(1)); cord.setAttribute('y2', (y - 26).toFixed(1));
     $('handle').setAttribute('transform', 'translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ')');
     requestAnimationFrame(frame);
