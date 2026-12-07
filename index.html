@@ -34,6 +34,15 @@
   .fileBtn input { display: none; }
   .note { font-size: .8rem; color: #c9cfe6; margin: 0; text-align: center; }
   #camMsg { position: absolute; left: 24px; right: 24px; top: 38%; text-align: center; font-size: 1.05rem; }
+  /* toy chooser */
+  #pick { position: fixed; inset: 0; z-index: 19; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px 16px; text-align: center; }
+  #pick[hidden] { display: none; }
+  #pick h1 { margin: 0; font-size: 1.6rem; font-weight: 800; }
+  #pick p { margin: 0 0 14px; color: var(--muted); }
+  .toys { display: flex; gap: 10px; width: 100%; max-width: 460px; }
+  .toys button { flex: 1; min-width: 0; background: #171c2e; border: 2px solid #2b3354; border-radius: 18px; padding: 12px 6px 10px; color: var(--ink); font: 800 1.05rem inherit; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .toys button:active { border-color: var(--brass); transform: scale(.96); }
+  .toys svg { width: 100%; height: auto; }
 </style>
 </head>
 <body>
@@ -70,6 +79,17 @@
     <label id="fileWrap" class="fileBtn" hidden>צלמו סלפי<input id="file" type="file" accept="image/*" capture="user"></label>
     <button id="skip" class="txtBtn" type="button">דלגו, רק למשוך בחוט</button>
     <p class="note">התמונה תוצג על המסך הגדול. היא לא נשמרת.</p>
+  </div>
+</div>
+
+<!-- toy chooser: shown after the selfie -->
+<div id="pick" hidden>
+  <h1>עם איזו בובה אתם ישנים?</h1>
+  <p>היא תופיע מתחת לשמיכה</p>
+  <div class="toys">
+    <button type="button" data-toy="bear"><svg viewBox="-40 -46 80 86"></svg><span>דובי</span></button>
+    <button type="button" data-toy="baby"><svg viewBox="-40 -46 80 86"></svg><span>תינוקת</span></button>
+    <button type="button" data-toy="clown"><svg viewBox="-40 -46 80 86"></svg><span>ליצן</span></button>
   </div>
 </div>
 
@@ -147,7 +167,7 @@
 
   // ---------- Ably ----------
   var chan = null, pendingFace = null;
-  function sendFace(img) { if (chan && linkState === 'connected') { chan.publish('face', { img: img }); pendingFace = null; } else pendingFace = img; }
+  function sendFace(data) { if (chan && linkState === 'connected') { chan.publish('face', data); pendingFace = null; } else pendingFace = data; }
   if (!window.ABLY_KEY || !window.AblyPubSub) { linkState = window.AblyPubSub ? 'nokey' : 'failed'; }
   else {
     try {
@@ -165,7 +185,20 @@
   // ---------- selfie ----------
   // The head outline, in a 240x300 box. The display cuts the photo with this same shape.
   var EGG = 'M120 25C175 25 212 75 212 140C212 215 165 275 120 275C75 275 28 215 28 140C28 75 65 25 120 25Z';
-  var box = { x: 0, y: 0, w: 0, h: 0 }, stream = null;
+  var box = { x: 0, y: 0, w: 0, h: 0 }, stream = null, shot = null;
+  var TOYS = {
+    bear: '<g><circle cx="-12" cy="-26" r="6.5" fill="#8a5a3c"/><circle cx="12" cy="-26" r="6.5" fill="#8a5a3c"/><circle cx="-12" cy="-26" r="3" fill="#d9a77c"/><circle cx="12" cy="-26" r="3" fill="#d9a77c"/><ellipse cx="-17" cy="6" rx="6" ry="10" fill="#8a5a3c" transform="rotate(20 -17 6)"/><ellipse cx="17" cy="6" rx="6" ry="10" fill="#8a5a3c" transform="rotate(-20 17 6)"/><circle cx="-10" cy="27" r="7.5" fill="#8a5a3c"/><circle cx="10" cy="27" r="7.5" fill="#8a5a3c"/><circle cx="-10" cy="28" r="3.5" fill="#d9a77c"/><circle cx="10" cy="28" r="3.5" fill="#d9a77c"/><ellipse cx="0" cy="11" rx="15" ry="17" fill="#9c6a47"/><ellipse cx="0" cy="13" rx="9" ry="11" fill="#d9a77c"/><circle cx="0" cy="-14" r="15" fill="#9c6a47"/><ellipse cx="0" cy="-9" rx="7.5" ry="5.5" fill="#e6bd95"/><ellipse cx="0" cy="-11.5" rx="2.6" ry="1.9" fill="#2a1a14"/><path d="M0 -9.5v3M-3 -6q3 2.5 6 0" stroke="#2a1a14" stroke-width="1.2" fill="none" stroke-linecap="round"/><circle cx="-5.5" cy="-17" r="1.8" fill="#2a1a14"/><circle cx="5.5" cy="-17" r="1.8" fill="#2a1a14"/><path d="M-6 2q6 4 12 0l2 4q-8 4 -16 0z" fill="#e2445c"/></g>',
+    baby: '<g><circle cx="-9" cy="28" r="6.5" fill="#f4cfaa"/><circle cx="9" cy="28" r="6.5" fill="#f4cfaa"/><ellipse cx="-16" cy="6" rx="5" ry="9" fill="#f7a9c0" transform="rotate(25 -16 6)"/><ellipse cx="16" cy="6" rx="5" ry="9" fill="#f7a9c0" transform="rotate(-25 16 6)"/><circle cx="-19" cy="13" r="4" fill="#f4cfaa"/><circle cx="19" cy="13" r="4" fill="#f4cfaa"/><ellipse cx="0" cy="12" rx="14" ry="17" fill="#f7a9c0"/><circle cx="0" cy="6" r="1.6" fill="#fff"/><circle cx="0" cy="13" r="1.6" fill="#fff"/><path d="M-15 -14a15 15 0 0 1 30 0z" fill="#f7a9c0"/><circle cx="0" cy="-13" r="13.5" fill="#f4cfaa"/><path d="M-13.5 -15a13.5 13.5 0 0 1 27 0q-13 -7 -27 0z" fill="#fbd3e0"/><path d="M-2 -25q3 -5 6 0q-3 2 -6 0z" fill="#c98a4b"/><circle cx="-5" cy="-14" r="1.7" fill="#2a1a14"/><circle cx="5" cy="-14" r="1.7" fill="#2a1a14"/><circle cx="-8" cy="-9" r="2.6" fill="#ff9aa8" opacity=".6"/><circle cx="8" cy="-9" r="2.6" fill="#ff9aa8" opacity=".6"/><circle cx="0" cy="-7" r="3.4" fill="#7fc4e8"/><circle cx="0" cy="-7" r="1.4" fill="#fff"/></g>',
+    clown: '<g><ellipse cx="-11" cy="31" rx="9" ry="4.5" fill="#e2445c"/><ellipse cx="11" cy="31" rx="9" ry="4.5" fill="#e2445c"/><ellipse cx="-16" cy="6" rx="5" ry="10" fill="#3f8fd0" transform="rotate(25 -16 6)"/><ellipse cx="16" cy="6" rx="5" ry="10" fill="#f2c230" transform="rotate(-25 16 6)"/><circle cx="-20" cy="14" r="3.6" fill="#fff"/><circle cx="20" cy="14" r="3.6" fill="#fff"/><path d="M-14 12a14 17 0 0 1 14 -17v34a14 17 0 0 1 -14 -17z" fill="#3f8fd0"/><path d="M14 12a14 17 0 0 0 -14 -17v34a14 17 0 0 0 14 -17z" fill="#f2c230"/><circle cx="0" cy="6" r="2.4" fill="#e2445c"/><circle cx="0" cy="15" r="2.4" fill="#e2445c"/><circle cx="-14" cy="-18" r="7" fill="#f07a2a"/><circle cx="14" cy="-18" r="7" fill="#f07a2a"/><circle cx="0" cy="-13" r="13" fill="#fdf3ea"/><path d="M-7 -24l7 -16l7 16z" fill="#8a4fc0"/><circle cx="0" cy="-40" r="3" fill="#f2c230"/><path d="M-5.5 -19v6M5.5 -19v6" stroke="#3f8fd0" stroke-width="1.6" stroke-linecap="round"/><circle cx="-5.5" cy="-16" r="1.6" fill="#2a1a14"/><circle cx="5.5" cy="-16" r="1.6" fill="#2a1a14"/><circle cx="0" cy="-11" r="3.6" fill="#e2445c"/><path d="M-7 -6q7 6 14 0" stroke="#e2445c" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M-12 -1q3 -4 6 0q3 -4 6 0q3 -4 6 0q3 -4 6 0l-2 3h-20z" fill="#fff"/></g>'
+  };
+  Array.prototype.forEach.call(document.querySelectorAll('#pick button'), function (b) {
+    b.querySelector('svg').innerHTML = TOYS[b.getAttribute('data-toy')];
+    b.addEventListener('click', function () {
+      if (!shot) return;
+      sendFace({ img: shot, toy: b.getAttribute('data-toy') }); shot = null;
+      $('pick').hidden = true; $('title').textContent = 'עכשיו אתם האיש הישן';
+    });
+  });
   function drawGuide() {
     var bh = Math.min(H * 0.6, W * 0.82 * 1.25), bw = bh * 0.8;
     box = { x: (W - bw) / 2, y: H * 0.45 - bh / 2, w: bw, h: bh };
@@ -192,8 +225,7 @@
   function finish(canvas) {
     var img = canvas.toDataURL('image/jpeg', 0.72);
     if (img.length > 60000) img = canvas.toDataURL('image/jpeg', 0.5);
-    sendFace(img); closeCam();
-    $('title').textContent = 'עכשיו אתם האיש הישן';
+    shot = img; closeCam(); $('pick').hidden = false;      // next: choose a toy
   }
   $('shoot').addEventListener('click', function () {
     var v = $('video'), vw = v.videoWidth, vh = v.videoHeight; if (!vw || !vh) return;
