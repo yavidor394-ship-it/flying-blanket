@@ -9,7 +9,7 @@
   :root { --bg: #0d1120; --ink: #eaeefb; --muted: #9aa3c2; --brass: #e2b65a; --on: #7dffb4; --off: #ff6a5e; }
   html, body { height: 100%; margin: 0; background: var(--bg); color: var(--ink); overflow: hidden; overscroll-behavior: none;
     font-family: 'Heebo', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
-  svg { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+  svg#s { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
   .hud { position: fixed; left: 0; right: 0; bottom: 0; padding: 18px 20px calc(22px + env(safe-area-inset-bottom, 0px)); text-align: center; pointer-events: none; }
   .hud h1 { margin: 0 0 6px; font-size: 1.7rem; font-weight: 800; }
   .hud p { margin: 0; color: var(--muted); font-size: 1rem; }
@@ -17,22 +17,32 @@
   .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
   .dot.on { background: var(--on); box-shadow: 0 0 8px var(--on); }
   .dot.off { background: var(--off); }
+
+  /* selfie screen */
+  #cam { position: fixed; inset: 0; z-index: 20; background: #000; }
+  #cam[hidden] { display: none; }
+  #video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); background: #0d1120; }
+  #guide { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .camTop { position: absolute; top: 0; left: 0; right: 0; padding: calc(16px + env(safe-area-inset-top, 0px)) 20px 12px; text-align: center; background: linear-gradient(#000a, #0000); }
+  .camTop h1 { margin: 0; font-size: 1.35rem; font-weight: 800; }
+  .camTop p { margin: 4px 0 0; font-size: .92rem; color: #dfe4f5; }
+  .camBottom { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 20px calc(20px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; align-items: center; gap: 10px; background: linear-gradient(#0000, #000c); }
+  #shoot { width: 78px; height: 78px; border-radius: 50%; border: 5px solid #fff; background: #ff5043; box-shadow: 0 4px 18px #0008; }
+  #shoot:active { transform: scale(.93); }
+  .txtBtn { background: none; border: 0; color: #fff; font: 600 1rem inherit; padding: 8px 14px; text-decoration: underline; }
+  .fileBtn { display: inline-block; background: #ff5043; color: #fff; font-weight: 800; padding: 14px 26px; border-radius: 999px; font-size: 1.1rem; }
+  .fileBtn input { display: none; }
+  .note { font-size: .8rem; color: #c9cfe6; margin: 0; text-align: center; }
+  #camMsg { position: absolute; left: 24px; right: 24px; top: 38%; text-align: center; font-size: 1.05rem; }
 </style>
 </head>
 <body>
-<svg id="s" aria-label="חוט משיכה של מאוורר תקרה">
+<svg id="s" aria-label="חוט משיכה">
   <defs>
     <radialGradient id="knob" cx="0.35" cy="0.3" r="0.8"><stop offset="0" stop-color="#fff0c2"/><stop offset=".5" stop-color="#e2b65a"/><stop offset="1" stop-color="#8a6420"/></radialGradient>
     <radialGradient id="glow" cx="0.5" cy="0" r="0.7"><stop offset="0" stop-color="#3a4a86" stop-opacity=".55"/><stop offset="1" stop-color="#3a4a86" stop-opacity="0"/></radialGradient>
   </defs>
-  <rect id="halo" x="0" y="0" width="100%" height="60%" fill="url(#glow)"/>
-  <g id="fan" display="none">
-    <rect x="-34" y="-96" width="68" height="12" rx="6" fill="#2b3354"/>
-    <rect x="-5" y="-86" width="10" height="64" fill="#3d4870"/>
-    <g transform="scale(1 0.34)"><g id="blades" fill="#9fb0e8"></g><circle id="disc" r="10" fill="#9fb0e8" opacity="0"/></g>
-    <ellipse cx="0" cy="0" rx="30" ry="14" fill="#d6dcf5"/>
-    <ellipse cx="0" cy="6" rx="18" ry="8" fill="#b9c2e6"/>
-  </g>
+  <rect x="0" y="0" width="100%" height="60%" fill="url(#glow)"/>
   <line id="cord" stroke="#e8d7a6" stroke-width="5" stroke-linecap="round" stroke-dasharray="0 9"/>
   <g id="handle">
     <circle r="46" fill="transparent"/>
@@ -46,51 +56,55 @@
   <div class="pill"><span id="dot" class="dot"></span><span id="status">מתחבר...</span></div>
 </div>
 
+<!-- selfie screen: shown first -->
+<div id="cam">
+  <video id="video" autoplay playsinline muted></video>
+  <svg id="guide"></svg>
+  <div class="camTop">
+    <h1>צלמו סלפי והפכו לאיש הישן</h1>
+    <p>מקמו את הפנים בתוך הקו, העיניים על הסימונים</p>
+  </div>
+  <div id="camMsg" hidden></div>
+  <div class="camBottom">
+    <button id="shoot" type="button" aria-label="צלמו"></button>
+    <label id="fileWrap" class="fileBtn" hidden>צלמו סלפי<input id="file" type="file" accept="image/*" capture="user"></label>
+    <button id="skip" class="txtBtn" type="button">דלגו, רק למשוך בחוט</button>
+    <p class="note">התמונה תוצג על המסך הגדול. היא לא נשמרת.</p>
+  </div>
+</div>
+
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@ably/pubsub-device@3.3.0/dist/cdn/ably.min.js"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var NS = 'http://www.w3.org/2000/svg';
-  var svg = $('s'), W = 0, H = 0, cx = 0, fanY = 0, anchorY = 0, restY = 0, bladeR = 100;
+  var svg = $('s'), W = 0, H = 0, cx = 0, anchorY = -12, restY = 0;
 
   // ---------- layout ----------
   function layout() {
     W = window.innerWidth; H = window.innerHeight; cx = W / 2;
-    fanY = -200; anchorY = -12;            // the cord comes straight out of the top edge of the screen
-    restY = Math.min(H * 0.42, 380);
-    bladeR = Math.min(W * 0.4, 170);
-    $('fan').setAttribute('transform', 'translate(' + cx + ' ' + fanY + ')');
-    var b = $('blades'); b.innerHTML = '';
-    for (var i = 0; i < 4; i++) {
-      var r = document.createElementNS(NS, 'rect');
-      r.setAttribute('x', 22); r.setAttribute('y', -20); r.setAttribute('width', bladeR - 22); r.setAttribute('height', 40); r.setAttribute('rx', 18);
-      r.setAttribute('transform', 'rotate(' + (i * 90) + ')'); b.appendChild(r);
-    }
-    $('disc').setAttribute('r', bladeR);
+    restY = Math.min(H * 0.42, 380);       // the cord comes straight out of the top edge of the screen
     if (!dragging) { x = cx; y = restY; }
+    drawGuide();
   }
 
   // ---------- cord physics ----------
   var x = 0, y = 0, vx = 0, vy = 0, dragging = false, grab = { dx: 0, dy: 0 }, armed = true;
-  var isOn = false, fanSpeed = 0, angle = 0, knownState = false;
+  var isOn = false, knownState = false;
   var MAX_STRETCH = 150, FIRE_AT = 78, REARM_AT = 26;
 
-  function pointerPos(e) { return { x: e.clientX, y: e.clientY }; }
   svg.addEventListener('pointerdown', function (e) {
-    var p = pointerPos(e);
-    if (Math.hypot(p.x - x, p.y - y) > 90) return;
-    dragging = true; grab.dx = p.x - x; grab.dy = p.y - y; vx = vy = 0;
+    if (Math.hypot(e.clientX - x, e.clientY - y) > 90) return;
+    dragging = true; grab.dx = e.clientX - x; grab.dy = e.clientY - y; vx = vy = 0;
     try { svg.setPointerCapture(e.pointerId); } catch (err) {}
     initAudio();
   });
   svg.addEventListener('pointermove', function (e) {
     if (!dragging) return;
-    var p = pointerPos(e);
-    var raw = (p.y - grab.dy) - restY;
+    var raw = (e.clientY - grab.dy) - restY;
     var stretch = raw <= 0 ? raw * 0.15 : MAX_STRETCH * (1 - Math.exp(-raw / 110));
     y = restY + stretch;
-    x = cx + Math.max(-90, Math.min(90, (p.x - grab.dx - cx) * 0.6));
+    x = cx + Math.max(-90, Math.min(90, (e.clientX - grab.dx - cx) * 0.6));
     if (armed && stretch > FIRE_AT) { armed = false; fire(); }
     if (!armed && stretch < REARM_AT) armed = true;
   });
@@ -132,7 +146,8 @@
   }
 
   // ---------- Ably ----------
-  var chan = null;
+  var chan = null, pendingFace = null;
+  function sendFace(img) { if (chan && linkState === 'connected') { chan.publish('face', { img: img }); pendingFace = null; } else pendingFace = img; }
   if (!window.ABLY_KEY || !window.AblyPubSub) { linkState = window.AblyPubSub ? 'nokey' : 'failed'; }
   else {
     try {
@@ -141,11 +156,66 @@
       chan.subscribe('state', function (m) { knownState = true; isOn = !!(m.data && m.data.on); render(); });
       ably.connection.on(function (c) {
         linkState = c.current === 'connected' ? 'connected' : (c.current === 'failed' || c.current === 'suspended' ? 'failed' : 'connecting');
-        if (c.current === 'connected') chan.publish('hello', {});
+        if (c.current === 'connected') { chan.publish('hello', {}); if (pendingFace) sendFace(pendingFace); }
         render();
       });
     } catch (e) { linkState = 'failed'; }
   }
+
+  // ---------- selfie ----------
+  // The head outline, in a 240x300 box. The display cuts the photo with this same shape.
+  var EGG = 'M120 25C175 25 212 75 212 140C212 215 165 275 120 275C75 275 28 215 28 140C28 75 65 25 120 25Z';
+  var box = { x: 0, y: 0, w: 0, h: 0 }, stream = null;
+  function drawGuide() {
+    var bh = Math.min(H * 0.6, W * 0.82 * 1.25), bw = bh * 0.8;
+    box = { x: (W - bw) / 2, y: H * 0.45 - bh / 2, w: bw, h: bh };
+    var k = bw / 240;
+    $('guide').innerHTML =
+      '<defs><mask id="hole"><rect width="100%" height="100%" fill="#fff"/><path transform="translate(' + box.x + ' ' + box.y + ') scale(' + k + ')" d="' + EGG + '" fill="#000"/></mask></defs>' +
+      '<rect width="100%" height="100%" fill="#000" opacity=".45" mask="url(#hole)"/>' +
+      '<g transform="translate(' + box.x + ' ' + box.y + ') scale(' + k + ')" fill="none" stroke="#fff" stroke-linecap="round">' +
+      '<path d="' + EGG + '" stroke-width="3" stroke-dasharray="9 7"/>' +
+      '<path d="M72 148h24M144 148h24" stroke-width="3" opacity=".85"/><path d="M104 222q16 8 32 0" stroke-width="2.5" opacity=".6"/></g>';
+  }
+  function stopCam() { if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; } }
+  function closeCam() { stopCam(); $('cam').hidden = true; }
+  function noCamera(msg) {
+    $('shoot').hidden = true; $('fileWrap').hidden = false; $('guide').style.display = 'none';
+    $('camMsg').hidden = false; $('camMsg').textContent = msg;
+  }
+  function startCam() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { noCamera('אי אפשר לפתוח כאן את המצלמה. אפשר לצלם בכפתור למטה.'); return; }
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false })
+      .then(function (s) { stream = s; $('video').srcObject = s; })
+      .catch(function () { noCamera('לא התקבלה גישה למצלמה. אפשר לצלם בכפתור למטה, או לדלג.'); });
+  }
+  function finish(canvas) {
+    var img = canvas.toDataURL('image/jpeg', 0.72);
+    if (img.length > 60000) img = canvas.toDataURL('image/jpeg', 0.5);
+    sendFace(img); closeCam();
+    $('title').textContent = 'עכשיו אתם האיש הישן';
+  }
+  $('shoot').addEventListener('click', function () {
+    var v = $('video'), vw = v.videoWidth, vh = v.videoHeight; if (!vw || !vh) return;
+    var s = Math.max(W / vw, H / vh), ox = (W - vw * s) / 2, oy = (H - vh * s) / 2;
+    var sw = box.w / s, sh = box.h / s, sy = (box.y - oy) / s, sxScreen = (box.x - ox) / s, sx = vw - (sxScreen + sw);   // preview is mirrored
+    var c = document.createElement('canvas'); c.width = 240; c.height = 300; var g = c.getContext('2d');
+    g.translate(240, 0); g.scale(-1, 1); g.drawImage(v, sx, sy, sw, sh, 0, 0, 240, 300);
+    finish(c);
+  });
+  $('file').addEventListener('change', function () {
+    var f = this.files && this.files[0]; if (!f) return;
+    var im = new Image();
+    im.onload = function () {
+      var iw = im.width, ih = im.height, ch = Math.min(ih, iw * 1.25) * 0.82, cw = ch * 0.8;
+      var c = document.createElement('canvas'); c.width = 240; c.height = 300;
+      c.getContext('2d').drawImage(im, (iw - cw) / 2, (ih - ch) / 2, cw, ch, 0, 0, 240, 300);
+      URL.revokeObjectURL(im.src); finish(c);
+    };
+    im.src = URL.createObjectURL(f);
+  });
+  $('skip').addEventListener('click', closeCam);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) stopCam(); else if (!$('cam').hidden && !stream && !$('shoot').hidden) startCam(); });
 
   // ---------- loop ----------
   var prev = performance.now();
@@ -156,11 +226,6 @@
       vx += (-k * (x - cx) - c * vx) * dt; vy += (-k * (y - restY) - c * vy) * dt;
       x += vx * dt; y += vy * dt;
     }
-    fanSpeed += ((isOn ? 1 : 0) - fanSpeed) * (1 - Math.exp(-dt * (isOn ? 2.2 : 0.9)));
-    angle += fanSpeed * dt * 900;
-    $('blades').setAttribute('transform', 'rotate(' + (angle % 360).toFixed(1) + ')');
-    $('blades').setAttribute('opacity', (1 - 0.55 * fanSpeed).toFixed(2));
-    $('disc').setAttribute('opacity', (0.22 * fanSpeed).toFixed(2));
     var cord = $('cord');
     cord.setAttribute('x1', cx); cord.setAttribute('y1', anchorY);
     cord.setAttribute('x2', x.toFixed(1)); cord.setAttribute('y2', (y - 26).toFixed(1));
@@ -168,7 +233,7 @@
     requestAnimationFrame(frame);
   }
   window.addEventListener('resize', layout);
-  layout(); render(); requestAnimationFrame(frame);
+  layout(); render(); startCam(); requestAnimationFrame(frame);
 })();
 </script>
 </body>
