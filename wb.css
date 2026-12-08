@@ -1,0 +1,35 @@
+/* WAKE BOSS shared look (WB-01 tokens). Used by the station display and the phone page. */
+@import url('https://fonts.googleapis.com/css2?family=Bowlby+One&family=Barlow+Condensed:ital,wght@1,700;1,800&display=swap');
+:root {
+  --navy: #080F3B; --blue: #1F44D6; --orange: #FF6A00; --yellow: #ECF52B; --pink: #FF2975; --cream: #FFF0D2;
+  --ink: #10132D; --lilac: #B9AEF9; --violet: #6F63D9; --cyan: #79DEFF;
+  --display: 'Bowlby One', 'Arial Black', Impact, sans-serif;
+  --text: 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--navy); color: var(--cream); font-family: var(--text); -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+
+/* heavy italic arcade lettering: cream fill, ink keyline, hard drop shadow */
+.wb-t { font-family: var(--display); font-style: normal; line-height: .92; letter-spacing: .01em; color: var(--cream); text-transform: uppercase; display: inline-block;
+  transform: skewX(-9deg); -webkit-text-stroke: .16em var(--ink); paint-order: stroke fill; text-shadow: .07em .09em 0 var(--ink); white-space: nowrap; }
+.wb-t.y { color: var(--yellow); } .wb-t.p { color: var(--pink); } .wb-t.o { color: var(--orange); }
+.wb-sub { font: italic 800 1em var(--text); letter-spacing: .03em; text-transform: uppercase; }
+
+/* comic burst: an SVG spiky shape sits behind .wb-burst-in */
+.wb-burst { position: relative; display: inline-flex; align-items: center; justify-content: center; }
+.wb-burst > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.wb-burst-in { position: relative; display: flex; flex-direction: column; align-items: center; transform: rotate(-7deg); padding: 9% 12%; }
+
+/* backgrounds */
+.wb-rays-blue { background: repeating-conic-gradient(from 0deg at 50% 38%, #2a52ea 0 7deg, #1a3ac4 7deg 14deg); }
+.wb-rays-yellow { background: repeating-conic-gradient(from 0deg at 50% 34%, #ffe928 0 7deg, #ffc60a 7deg 14deg); }
+.wb-rays-pink { background: repeating-conic-gradient(from 0deg at 50% 60%, #ff2975 0 7deg, #e0125f 7deg 14deg); }
+.wb-halftone::after { content: ''; position: absolute; inset: 0; pointer-events: none; background-image: radial-gradient(circle, rgba(8,15,59,.2) 1.3px, transparent 1.7px); background-size: 8px 8px; }
+
+.wb-btn { font-family: var(--display); font-size: 2rem; color: var(--ink); background: var(--yellow); border: .22em solid var(--ink); border-radius: 999px; padding: .28em 1.1em .34em; transform: skewX(-9deg);
+  box-shadow: 0 .26em 0 var(--ink); cursor: pointer; text-transform: uppercase; }
+.wb-btn:active { transform: skewX(-9deg) translateY(.18em); box-shadow: 0 .08em 0 var(--ink); }
+.wb-btn.cream { background: var(--cream); } .wb-btn.small { font-size: 1.25rem; }
+@keyframes wb-pop { 0% { transform: scale(.2) rotate(-14deg); opacity: 0; } 60% { transform: scale(1.12) rotate(3deg); opacity: 1; } 100% { transform: scale(1) rotate(0); opacity: 1; } }
+@keyframes wb-bob { from { transform: translateY(0); } to { transform: translateY(-10px); } }
+@keyframes wb-throb { from { transform: scale(1); } to { transform: scale(1.06); } }
