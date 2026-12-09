@@ -140,7 +140,8 @@
   <!-- sleeper: body sprite, photo head, reveal object, near arm -->
   <g id="sleeper" hidden>
     <image id="body1" preserveAspectRatio="none"/>
-    <g id="b2wrap" opacity="0"><image id="body2" preserveAspectRatio="none" clip-path="url(#torsoClip)"/><ellipse id="cap" rx="13" ry="22"/></g>
+    <g id="armFarG" opacity="0"><path id="armFarInk" fill="none" stroke="#10132D" stroke-width="47" stroke-linecap="round" stroke-linejoin="round"/><path id="armFarSkin" fill="none" stroke-width="37" stroke-linecap="round" stroke-linejoin="round"/></g>
+    <g id="b2wrap" opacity="0"><image id="body2" preserveAspectRatio="none" clip-path="url(#torsoClip)"/><path id="capFill"/><path id="capLine" fill="none" stroke="#10132D" stroke-width="3.4" stroke-linecap="round"/></g>
     <g id="headG"><image id="head" preserveAspectRatio="none" filter="url(#ink)"/></g>
     <g id="reveal"></g>
 
@@ -153,7 +154,7 @@
     <path id="bFolds" fill="none" stroke="#10132D" stroke-width="3" opacity=".28" stroke-linecap="round"/>
     <path id="bOut" fill="none" stroke="#10132D" stroke-width="9" stroke-linejoin="round"/><path id="bHi" fill="none" stroke="#FFF7E4" stroke-width="4" stroke-linecap="round" opacity=".85"/>
   </g>
-  <g id="armsWrap" opacity="0"><g id="armsRot"><image id="arms" preserveAspectRatio="none" clip-path="url(#armsClip)"/></g></g>
+  <g id="armsTop" opacity="0"><g id="fistFar"></g><path id="armNearInk" fill="none" stroke="#10132D" stroke-width="47" stroke-linecap="round" stroke-linejoin="round"/><path id="armNearSkin" fill="none" stroke-width="37" stroke-linecap="round" stroke-linejoin="round"/><path id="armNearHair" fill="none" stroke="#6b4423" stroke-width="2.8" stroke-linecap="round" stroke-dasharray="0 12" opacity=".75"/><g id="fistNear"></g></g>
 
   <!-- FX (supplied WB-09 sprites) -->
   <g id="fx">
@@ -236,11 +237,24 @@
   // ---------- avatars: body sprites cut from WB-06, fixed anchors ----------
   var SC = 1.6, BX = 430, BASE = 656;
   var AV = {
-    A: { s1: 'assets/sprites/body-A1.png', w1: 531, h1: 111, dx1: 0, s2: 'assets/sprites/body-A2.png', w2: 533, h2: 151, dx2: -81, neck: [7, 53], arms: [[0, 0], [118, 0], [130, 48], [106, 62], [97, 84], [119, 109], [104, 151], [0, 151]], pivot: [105, 86], cap: '#F7BC82' },
-    B: { s1: 'assets/sprites/body-B1.png', w1: 527, h1: 108, dx1: 5, s2: 'assets/sprites/body-B2.png', w2: 533, h2: 153, dx2: -76, neck: [9, 47], arms: [[0, 0], [112, 0], [126, 56], [98, 76], [86, 92], [112, 110], [134, 128], [120, 153], [0, 153]], pivot: [106, 94], cap: '#F5B878' }
+    A: { s1: 'assets/sprites/body-A1.png', w1: 531, h1: 111, dx1: 0, s2: 'assets/sprites/body-A2.png', w2: 533, h2: 151, dx2: -81, neck: [7, 53], arms: [[0, 0], [118, 0], [130, 48], [106, 62], [97, 84], [119, 109], [104, 151], [0, 151]], sN: [106, 116], sF: [116, 70], skin: '#F6B77A', skinFar: '#E3A066', hair: true, cap: 'M130 48C104 48 89 72 88 98C87 124 97 143 104 151L119 109L97 84L106 62Z', capLine: 'M130 48C104 48 89 72 88 98C87 124 97 143 104 151' },
+    B: { s1: 'assets/sprites/body-B1.png', w1: 527, h1: 108, dx1: 5, s2: 'assets/sprites/body-B2.png', w2: 533, h2: 153, dx2: -76, neck: [9, 47], arms: [[0, 0], [112, 0], [126, 56], [98, 76], [86, 92], [112, 110], [134, 128], [120, 153], [0, 153]], sN: [106, 118], sF: [114, 74], skin: '#F6B56E', skinFar: '#E29E5E', hair: false, cap: 'M126 56C100 58 84 80 84 100C84 126 100 144 120 153L134 128L112 110L86 92L98 76Z', capLine: 'M126 56C100 58 84 80 84 100C84 126 100 144 120 153' }
   };
   var HEAD_LEN = 184;      // chin to crown, design px
-  var av = AV.A, neck = [0, 0];
+  var av = AV.A, neck = [0, 0], shN = [0, 0], shF = [0, 0], gripN = [0, 0], gripF = [0, 0];
+  // One drawn arm from shoulder to fist: fixed length, the elbow bends toward the head when the fist is close.
+  function limb(S, F, len) {
+    var dx = F[0] - S[0], dy = F[1] - S[1], d = Math.hypot(dx, dy) || 1, h = d < len ? Math.sqrt(len * len / 4 - d * d / 4) : 0;
+    var nx = dy / d, ny = -dx / d; if (nx > 0) { nx = -nx; ny = -ny; }
+    return 'M' + S[0].toFixed(1) + ' ' + S[1].toFixed(1) + 'L' + ((S[0] + F[0]) / 2 + nx * h).toFixed(1) + ' ' + ((S[1] + F[1]) / 2 + ny * h).toFixed(1) + 'L' + F[0].toFixed(1) + ' ' + F[1].toFixed(1);
+  }
+  function drawArms() {
+    var n = limb(shN, gripN, 168), f = limb(shF, gripF, 168);
+    $('armNearInk').setAttribute('d', n); $('armNearSkin').setAttribute('d', n); $('armNearHair').setAttribute('d', n);
+    $('armFarInk').setAttribute('d', f); $('armFarSkin').setAttribute('d', f);
+    $('fistNear').setAttribute('transform', 'translate(' + gripN[0].toFixed(1) + ' ' + gripN[1].toFixed(1) + ')');
+    $('fistFar').setAttribute('transform', 'translate(' + gripF[0].toFixed(1) + ' ' + gripF[1].toFixed(1) + ')');
+  }
   function setAvatar(k) {
     av = AV[k] || AV.A;
     var x1 = BX + av.dx1 * SC, y1 = BASE - av.h1 * SC, x2 = BX + av.dx2 * SC, y2 = BASE - av.h2 * SC;
@@ -248,13 +262,17 @@
     put($('body1'), av.s1, x1, y1, av.w1, av.h1);
     // arms-up pose: the torso keeps the neck on the same anchor; the arms are a separate piece turned upright to grip the blanket (WB-07)
     var loc = function (el) { el.setAttribute('href', av.s2); el.setAttribute('x', 0); el.setAttribute('y', 0); el.setAttribute('width', av.w2); el.setAttribute('height', av.h2); };
-    loc($('body2')); loc($('arms'));
+    loc($('body2'));
     var wrapT = 'translate(' + x2.toFixed(1) + ' ' + y2.toFixed(1) + ') scale(' + SC + ')';
-    $('b2wrap').setAttribute('transform', wrapT); $('armsWrap').setAttribute('transform', wrapT);
+    $('b2wrap').setAttribute('transform', wrapT);
+    shN = [x2 + av.sN[0] * SC, y2 + av.sN[1] * SC]; shF = [x2 + av.sF[0] * SC, y2 + av.sF[1] * SC];
+    $('armNearSkin').setAttribute('stroke', av.skin); $('armFarSkin').setAttribute('stroke', av.skinFar); $('armNearHair').setAttribute('opacity', av.hair ? 0.75 : 0);
+    var fist = function (c) { return '<circle r="26" fill="' + c + '" stroke="#10132D" stroke-width="6"/><path d="M-13 -13q-8 8 -2 19M0 -18q-8 10 -1 23M13 -14q-7 9 0 19" fill="none" stroke="#10132D" stroke-width="3.6" stroke-linecap="round"/>'; };
+    $('fistNear').innerHTML = fist(av.skin); $('fistFar').innerHTML = fist(av.skinFar);
     var a = av.arms, n = a.length, pts = function (arr) { return arr.map(function (p) { return p[0] + ',' + p[1]; }).join(' '); };
     $('armsPoly').setAttribute('points', pts(a));
     $('torsoPoly').setAttribute('points', pts([a[1], [700, -5], [700, 220]].concat(a.slice(2, n - 1).reverse())));
-    var cap = $('cap'); cap.setAttribute('cx', av.pivot[0] - 1); cap.setAttribute('cy', av.pivot[1] + 5); cap.setAttribute('fill', av.cap);
+    $('capFill').setAttribute('d', av.cap); $('capFill').setAttribute('fill', av.skin); $('capLine').setAttribute('d', av.capLine);
     neck = [x1 + av.neck[0] * SC + 8, y1 + av.neck[1] * SC];
   }
   setAvatar('A');
@@ -330,6 +348,7 @@
     }
     var P = function (ii, jj) { var t = jj / NR, a = top[ii], b = bot[ii], bulge = Math.sin(Math.PI * t) * 6 * L; return (lerp(a[0], b[0], t) + bulge).toFixed(1) + ',' + lerp(a[1], b[1], t).toFixed(1); };
     for (i = 0; i < NC; i++) for (j = 0; j < NR; j++) cells[i * NR + j].setAttribute('points', P(i, j) + ' ' + P(i + 1, j) + ' ' + P(i + 1, j + 1) + ' ' + P(i, j + 1));
+    gripN = [lerp(top[0][0], bot[0][0], 0.62) - 2, lerp(top[0][1], bot[0][1], 0.62)]; gripF = [top[2][0] + 2, top[2][1] + 14];
     var f = function (p) { return p[0].toFixed(1) + ' ' + p[1].toFixed(1); };
     // the shaded underside that shows once the blanket billows
     var und = [], Lu = smooth(L, 0.12, 0.6);
@@ -561,8 +580,8 @@
 
     // arms: A1/B1 relaxed, A2/B2 raised to hold the blanket
     var want2 = body2On ? Lv > 0.07 : Lv > 0.11; body2On = want2;      // swapped while the blanket still covers the body
-    $('body1').setAttribute('opacity', want2 ? 0 : 1); $('b2wrap').setAttribute('opacity', want2 ? 1 : 0); $('armsWrap').setAttribute('opacity', want2 ? 1 : 0);
-    $('armsRot').setAttribute('transform', 'rotate(' + (lerp(108, 84, smooth(Lv, 0.45, 1)) + Math.sin(time * 9) * 2.2 * smooth(Lv, 0.2, 0.6)).toFixed(2) + ' ' + av.pivot[0] + ' ' + av.pivot[1] + ')');
+    $('body1').setAttribute('opacity', want2 ? 0 : 1); $('b2wrap').setAttribute('opacity', want2 ? 1 : 0); $('armFarG').setAttribute('opacity', want2 ? 1 : 0); $('armsTop').setAttribute('opacity', want2 ? 1 : 0);
+    if (want2) drawArms();
 
     // head: same bitmap, rigid transform only
     if (head.on) {
@@ -577,9 +596,9 @@
     var a2 = smooth(Lv, 0.42, 0.7) * playMix, pulse = 1 + Math.sin(time * 15) * 0.1;
     var sh = $('fxShock'), sk = clamp((time - shockT) / 0.25, 0, 1), shOp = smooth(Lv, 0.04, 0.12) * (1 - smooth(Lv, 0.9, 1)) * playMix;
     sh.setAttribute('opacity', shOp.toFixed(3)); sh.setAttribute('transform', 'translate(300 250) rotate(' + (Math.sin(time * 12) * 5 - 8).toFixed(1) + ' 105 84) scale(' + (0.6 + 0.4 * sk).toFixed(3) + ')');
-    var an = $('fxAnger'); an.setAttribute('opacity', a2.toFixed(3)); an.setAttribute('transform', 'translate(150 330) scale(' + pulse.toFixed(3) + ')');
-    var shk = $('fxShake'); shk.setAttribute('opacity', (a2 * (0.6 + 0.4 * Math.sin(time * 26))).toFixed(3)); shk.setAttribute('transform', 'translate(120 440) rotate(-14) scale(.42)');
-    var sw = $('fxSweat'), sp = (time * 0.8) % 1; sw.setAttribute('opacity', (smooth(Lv, 0.55, 0.8) * playMix * (1 - sp)).toFixed(3)); sw.setAttribute('transform', 'translate(' + (268 - sp * 26) + ' ' + (400 - sp * 34) + ')');
+    var an = $('fxAnger'); an.setAttribute('opacity', a2.toFixed(3)); an.setAttribute('transform', 'translate(236 372) scale(' + (pulse * 0.8).toFixed(3) + ')');
+    var shk = $('fxShake'); shk.setAttribute('opacity', (a2 * (0.6 + 0.4 * Math.sin(time * 26))).toFixed(3)); shk.setAttribute('transform', 'translate(292 402) scale(.4)');
+    var sw = $('fxSweat'), sp = (time * 0.8) % 1; sw.setAttribute('opacity', (smooth(Lv, 0.55, 0.8) * playMix * (1 - sp)).toFixed(3)); sw.setAttribute('transform', 'translate(' + (430 - sp * 10) + ' ' + (438 - sp * 34) + ')');
     var im = $('fxImpact'), io = playMix * (Lv > 0.9 ? 1 : 0);
     im.setAttribute('opacity', io.toFixed(3)); if (reveal) im.setAttribute('transform', 'translate(' + (reveal.x - 115) + ' ' + ((reveal.box ? reveal.box.top : 646 - reveal.h * RS) - 168) + ') rotate(' + (Math.sin(time * 9) * 3).toFixed(1) + ' 115 92)');
   }
