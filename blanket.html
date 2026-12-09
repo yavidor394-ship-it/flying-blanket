@@ -14,6 +14,7 @@
   [hidden] { display: none !important; }
 
   #grain { inset: 0; mix-blend-mode: multiply; opacity: .5; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .1  0 0 0 0 .1  0 0 0 0 .3  0 0 0 .55 -.2'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  #build { right: 10px; bottom: 6px; font: italic 700 15px var(--text); color: var(--cream); opacity: .45; }
   #logo { left: 26px; top: 18px; transform-origin: 0 0; transition: transform .5s; }
   #logo .wb-burst-in { flex-direction: row; gap: 18px; padding: 34px 64px 38px; transform: rotate(-4deg); }
   #logo .wb-t { font-size: 84px; }
@@ -170,6 +171,7 @@
 
 <!-- overlays -->
 <div id="grain" class="ov"></div>
+<div id="build" class="ov">build 6</div>
 <div id="logo" class="ov"><div class="wb-burst" data-fill="#FF6A00" data-spikes="19" data-seed="11"><div class="wb-burst-in"><span class="wb-t">WAKE</span><span class="wb-t y">BOSS</span></div></div></div>
 
 <div id="scan" class="ov">
