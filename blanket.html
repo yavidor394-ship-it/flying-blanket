@@ -13,6 +13,7 @@
   .ov { position: absolute; pointer-events: none; }
   [hidden] { display: none !important; }
 
+  #grain { inset: 0; mix-blend-mode: multiply; opacity: .5; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .1  0 0 0 0 .1  0 0 0 0 .3  0 0 0 .55 -.2'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E"); }
   #logo { left: 26px; top: 18px; transform-origin: 0 0; transition: transform .5s; }
   #logo .wb-burst-in { flex-direction: row; gap: 18px; padding: 34px 64px 38px; transform: rotate(-4deg); }
   #logo .wb-t { font-size: 84px; }
@@ -69,10 +70,12 @@
     <linearGradient id="floorG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b2a96"/><stop offset="1" stop-color="#1c1259"/></linearGradient>
     <linearGradient id="coneG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff59a" stop-opacity=".5"/><stop offset="1" stop-color="#fff59a" stop-opacity="0"/></linearGradient>
     <linearGradient id="skyG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#070b3a"/><stop offset="1" stop-color="#16289c"/></linearGradient>
-    <linearGradient id="shadeG" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="#7a2600" stop-opacity="0"/><stop offset="1" stop-color="#7a2600" stop-opacity=".34"/></linearGradient>
+    <linearGradient id="shadeG" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="#7a2600" stop-opacity="0"/><stop offset="1" stop-color="#7a2600" stop-opacity=".2"/></linearGradient>
     <linearGradient id="standG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8f5e"/><stop offset="1" stop-color="#d0408e"/></linearGradient>
     <pattern id="dots" width="11" height="11" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.9" fill="#050a3a" opacity=".42"/></pattern>
     <pattern id="dotsL" width="13" height="13" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="2.2" fill="#8fa6ff" opacity=".3"/></pattern>
+    <filter id="ink" x="-12%" y="-12%" width="124%" height="124%" color-interpolation-filters="sRGB"><feMorphology in="SourceAlpha" operator="dilate" radius="4" result="d"/><feFlood flood-color="#10132D"/><feComposite in2="d" operator="in" result="o"/><feMerge><feMergeNode in="o"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <pattern id="tone" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><circle cx="4.5" cy="4.5" r="2.7" fill="#070c3c" opacity=".62"/></pattern>
     <clipPath id="armsClip"><polygon id="armsPoly"/></clipPath>
     <clipPath id="torsoClip"><polygon id="torsoPoly"/></clipPath>
   </defs>
@@ -112,10 +115,16 @@
     <g stroke-width="7"><rect x="20" y="616" width="170" height="186" rx="8" fill="url(#standG)"/><path d="M20 706h170" /><rect x="76" y="648" width="58" height="16" rx="8" fill="#10132D" stroke="none"/><rect x="76" y="742" width="58" height="16" rx="8" fill="#10132D" stroke="none"/></g>
     <!-- pendant lamp -->
     <path d="M590 0v148" stroke-width="7"/>
-    <path d="M590 196L402 648H778Z" fill="url(#coneG)" stroke="none"/>
+    <path d="M590 196L360 800H820Z" fill="url(#coneG)" stroke="none"/>
     <g stroke-width="7"><path d="M556 148h68l62 76h-192z" fill="#b5abff"/><path d="M506 224h168q-10 30 -84 30t-84 -30z" fill="#fff59a"/></g>
   </g>
 
+  <g id="tones" fill="url(#tone)">
+    <path d="M0 0H330L0 250Z"/><path d="M1600 0H1290L1600 210Z"/><path d="M0 812V560Q150 690 200 812Z"/><path d="M1600 812V470Q1470 640 1430 812Z"/>
+    <path d="M26 262h224v26H40zM26 402h190v22H38z"/><path d="M1094 450h460v34H1130z"/><path d="M842 396h150v18H858z"/>
+    <path d="M190 620v182h28V640z"/><path d="M506 254q84 30 168 0l12 -30h-192z" opacity=".7"/>
+    <path d="M0 812H1600V840H0Z" opacity=".8"/>
+  </g>
   <!-- L5 bed shadow, L3 bed and pillow -->
   <ellipse cx="806" cy="822" rx="640" ry="22" fill="#060a35" opacity=".55"/>
   <g id="bed" stroke="#10132D" stroke-width="7" stroke-linejoin="round">
@@ -131,8 +140,8 @@
   <!-- sleeper: body sprite, photo head, reveal object, near arm -->
   <g id="sleeper" hidden>
     <image id="body1" preserveAspectRatio="none"/>
-    <g id="b2wrap" opacity="0"><image id="body2" preserveAspectRatio="none" clip-path="url(#torsoClip)"/><ellipse id="cap" rx="19" ry="29" stroke="#10132D" stroke-width="4"/></g>
-    <g id="headG"><image id="head" preserveAspectRatio="none"/></g>
+    <g id="b2wrap" opacity="0"><image id="body2" preserveAspectRatio="none" clip-path="url(#torsoClip)"/><ellipse id="cap" rx="13" ry="22"/></g>
+    <g id="headG"><image id="head" preserveAspectRatio="none" filter="url(#ink)"/></g>
     <g id="reveal"></g>
 
   </g>
@@ -142,7 +151,7 @@
     <g id="cells2"></g><path id="bOut2" fill="none" stroke="#10132D" stroke-width="7" stroke-linejoin="round"/><g id="cells"></g>
     <path id="bShade" fill="url(#shadeG)"/>
     <path id="bFolds" fill="none" stroke="#10132D" stroke-width="3" opacity=".28" stroke-linecap="round"/>
-    <path id="bOut" fill="none" stroke="#10132D" stroke-width="8" stroke-linejoin="round"/>
+    <path id="bOut" fill="none" stroke="#10132D" stroke-width="9" stroke-linejoin="round"/><path id="bHi" fill="none" stroke="#FFF7E4" stroke-width="4" stroke-linecap="round" opacity=".85"/>
   </g>
   <g id="armsWrap" opacity="0"><g id="armsRot"><image id="arms" preserveAspectRatio="none" clip-path="url(#armsClip)"/></g></g>
 
@@ -159,6 +168,7 @@
 </svg>
 
 <!-- overlays -->
+<div id="grain" class="ov"></div>
 <div id="logo" class="ov"><div class="wb-burst" data-fill="#FF6A00" data-spikes="19" data-seed="11"><div class="wb-burst-in"><span class="wb-t">WAKE</span><span class="wb-t y">BOSS</span></div></div></div>
 
 <div id="scan" class="ov">
@@ -248,6 +258,8 @@
     neck = [x1 + av.neck[0] * SC + 8, y1 + av.neck[1] * SC];
   }
   setAvatar('A');
+  // the photo head sits above the blanket edge and the raised arms, so the face is never covered
+  $('scene').insertBefore($('headG'), $('fx'));
 
   // ---------- the photo head: one rigid bitmap, never edited ----------
   var head = { on: false, w: 0, h: 0, cx: 0, cy: 0, len: 1, ang: -90 };
@@ -259,7 +271,7 @@
   function clearHead() { var el = $('head'); el.removeAttribute('href'); el.setAttribute('width', 0); el.setAttribute('height', 0); head = { on: false, w: 0, h: 0, cx: 0, cy: 0, len: 1, ang: -90 }; }
 
   // ---------- reveal object ----------
-  var reveal = null, RS = 1.3;     // objects are drawn 1.3x their source box
+  var reveal = null, RS = 1.14;     // objects are drawn 1.3x their source box
   // The drawn bounds of the object, measured once it is on screen, so the resting blanket always covers all of it.
   function revealBox() {
     if (!reveal) return null;
@@ -274,8 +286,8 @@
   // ---------- blanket: three key poses (WB-07) plus the covered attract pose ----------
   var POSE = {
     attract: { tx: [262, 330, 460, 640, 860, 1100, 1268, 1376], ty: [592, 498, 474, 462, 500, 500, 470, 648], bx: [250, 330, 460, 640, 860, 1100, 1280, 1384], by: [668, 676, 678, 678, 676, 678, 678, 674] },
-    rest:    { tx: [486, 552, 660, 800, 980, 1160, 1268, 1376], ty: [572, 476, 452, 460, 498, 498, 468, 648], bx: [478, 552, 660, 800, 980, 1160, 1280, 1384], by: [668, 676, 678, 678, 676, 678, 678, 674] },
-    mid:     { tx: [500, 590, 720, 860, 1010, 1160, 1280, 1376], ty: [416, 346, 300, 304, 352, 436, 520, 646], bx: [506, 594, 720, 860, 1010, 1160, 1284, 1384], by: [462, 452, 420, 424, 470, 560, 646, 674] },
+    rest:    { tx: [448, 540, 660, 800, 980, 1160, 1268, 1376], ty: [572, 476, 452, 460, 498, 498, 468, 648], bx: [440, 540, 660, 800, 980, 1160, 1280, 1384], by: [668, 676, 678, 678, 676, 678, 678, 674] },
+    mid:     { tx: [546, 630, 740, 870, 1010, 1150, 1262, 1340], ty: [440, 352, 300, 296, 336, 410, 492, 584], bx: [552, 634, 742, 872, 1012, 1154, 1270, 1352], by: [486, 462, 424, 418, 456, 536, 612, 644] },
     full:    { tx: [500, 580, 706, 860, 1030, 1190, 1330, 1452], ty: [416, 300, 176, 150, 214, 252, 226, 332], bx: [506, 586, 708, 862, 1030, 1188, 1326, 1440], by: [462, 408, 304, 276, 336, 374, 348, 432] }
   };
   var NC = 32, NR = 4, cells = [], cellsG = $('cells');
@@ -285,7 +297,7 @@
     cellsG.appendChild(pg); cells.push(pg);
   }
   var cells2 = [];
-  for (var c2 = 0; c2 < NC; c2++) { var p2 = document.createElementNS(NS, 'polygon'); var dk = ((c2 >> 1) + NR) % 2 ? '#C24700' : '#E6C99C'; p2.setAttribute('fill', dk); p2.setAttribute('stroke', dk); p2.setAttribute('stroke-width', 1); $('cells2').appendChild(p2); cells2.push(p2); }
+  for (var c2 = 0; c2 < NC; c2++) { var p2 = document.createElementNS(NS, 'polygon'); var dk = ((c2 >> 1) + NR) % 2 ? '#C85200' : '#EFD8AE'; p2.setAttribute('fill', dk); p2.setAttribute('stroke', dk); p2.setAttribute('stroke-width', 1); $('cells2').appendChild(p2); cells2.push(p2); }
   function cr(a, s) {       // Catmull-Rom through the control values
     var n = a.length - 1, i = Math.min(n - 1, Math.floor(s)), t = s - i;
     var p0 = a[Math.max(0, i - 1)], p1 = a[i], p2 = a[i + 1], p3 = a[Math.min(n, i + 2)];
@@ -307,14 +319,14 @@
         var rb = revealBox();
         if (rb) {
           var half = (rb.x1 - rb.x0) / 2 + 14, d = Math.abs(tx - (rb.x0 + rb.x1) / 2), tgt = rb.top - 18;
-          if (d < half) tgt -= 12 * Math.cos(Math.PI / 2 * d / half); else tgt += Math.pow((d - half) / 130, 1.5) * 180;
-          if (d < half + 130) ty = lerp(ty, Math.min(ty, tgt), hide);
+          if (d < half) tgt -= 10 * Math.cos(Math.PI / 2 * d / half); else tgt += Math.pow((d - half) / 210, 1.35) * 190;
+          if (d < half + 210) ty = lerp(ty, Math.min(ty, tgt), hide);
         }
       }
       var breathe = Math.sin(time * 1.5) * 3.2 * (1 - clamp(L * 3, 0, 1)) * Math.sin(Math.PI * u);
-      var flut = 15 * L * (0.22 + u), ph = u * 9.5 - time * 7.2;
+      var flut = (15 * L + 9 * Math.sin(Math.PI * Math.min(1, L * 1.4))) * (0.22 + u), ph = u * 9.5 - time * 7.2;
       top.push([tx, ty - breathe + Math.sin(ph) * flut]);
-      bot.push([bx + Math.sin(ph * 0.7) * flut * 0.3, by + Math.sin(ph + 0.9) * flut * 1.25]);
+      bot.push([bx + Math.sin(ph * 0.7) * flut * 0.3, by + Math.sin(ph * 1.6 + 0.9) * flut * 1.7 * Math.min(1, L * 3)]);
     }
     var P = function (ii, jj) { var t = jj / NR, a = top[ii], b = bot[ii], bulge = Math.sin(Math.PI * t) * 6 * L; return (lerp(a[0], b[0], t) + bulge).toFixed(1) + ',' + lerp(a[1], b[1], t).toFixed(1); };
     for (i = 0; i < NC; i++) for (j = 0; j < NR; j++) cells[i * NR + j].setAttribute('points', P(i, j) + ' ' + P(i + 1, j) + ' ' + P(i + 1, j + 1) + ' ' + P(i, j + 1));
@@ -326,25 +338,28 @@
     $('bOut2').setAttribute('d', Lu > 0.01 ? 'M' + bot.map(f).join('L') + 'L' + und.slice().reverse().map(f).join('L') + 'Z' : '');
     var outline = 'M' + top.map(f).join('L') + 'L' + bot.slice().reverse().map(f).join('L') + 'Z';
     $('bOut').setAttribute('d', outline); $('bShade').setAttribute('d', outline);
+    $('bHi').setAttribute('d', 'M' + top.slice(2, NC - 1).map(function (p, ii) { var b = bot[ii + 2]; return (p[0] + (b[0] - p[0]) * 0.1).toFixed(1) + ' ' + (p[1] + (b[1] - p[1]) * 0.1 + 3).toFixed(1); }).join('L'));
     var folds = '';
     [7, 15, 24].forEach(function (c) { var a = top[c], b = bot[c]; folds += 'M' + lerp(a[0], b[0], 0.18).toFixed(1) + ' ' + lerp(a[1], b[1], 0.18).toFixed(1) + 'Q' + (lerp(a[0], b[0], 0.5) + 16).toFixed(1) + ' ' + lerp(a[1], b[1], 0.5).toFixed(1) + ' ' + lerp(a[0], b[0], 0.8).toFixed(1) + ' ' + lerp(a[1], b[1], 0.8).toFixed(1); });
     $('bFolds').setAttribute('d', folds);
   }
 
   // ---------- wind (visual only, from below centre, only while the fan is on) ----------
-  var windEls = [], WIND_X = [520, 730, 940];
+  var windEls = [], WIND_X = [530, 760];
   WIND_X.forEach(function (x, i) {
     var a = document.createElementNS(NS, 'image'); a.setAttribute('href', 'assets/fx/WB-09-FX-06-WIND-SOFT.png');
     var b = document.createElementNS(NS, 'image'); b.setAttribute('href', 'assets/fx/WB-09-FX-07-WIND-FULL.png');
     [a, b].forEach(function (e) { e.setAttribute('width', 310); e.setAttribute('height', 250); e.setAttribute('opacity', 0); $('wind').appendChild(e); });
-    windEls.push({ a: a, b: b, x: x, ph: i * 0.36 });
+    var hd = document.createElementNS(NS, 'g'); hd.innerHTML = '<path d="M-46 34L0 -22L46 34" fill="none" stroke="#10132D" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/><path d="M-46 34L0 -22L46 34" fill="none" stroke="#79DEFF" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/><path d="M-46 34L0 -22L46 34" fill="none" stroke="#FFF0D2" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>'; hd.setAttribute('opacity', 0); $('wind').appendChild(hd);
+    windEls.push({ a: a, b: b, hd: hd, x: x, ph: i * 0.36 });
   });
   function drawWind(level, L, time) {
     for (var i = 0; i < windEls.length; i++) {
-      var w = windEls[i], p = (time * 0.9 + w.ph) % 1, y = 800 - p * 300, o = Math.min(1, Math.sin(Math.PI * p) * 1.5) * level;
+      var w = windEls[i], p = (time * 0.9 + w.ph) % 1, y = 840 - p * 185, o = Math.min(1, Math.sin(Math.PI * p) * 1.5) * level;
       var full = smooth(L, 0.3, 0.6);
       w.a.setAttribute('x', w.x); w.a.setAttribute('y', y); w.a.setAttribute('opacity', (o * (1 - full) * 0.95).toFixed(3));
       w.b.setAttribute('x', w.x); w.b.setAttribute('y', y); w.b.setAttribute('opacity', (o * full).toFixed(3));
+      w.hd.setAttribute('transform', 'translate(' + (w.x + 166) + ' ' + (y + 20).toFixed(1) + ') rotate(8) scale(.56)'); w.hd.setAttribute('opacity', 0);   // arrowheads tried and dropped: the supplied wind sprite reads better alone
     }
   }
 
@@ -547,7 +562,7 @@
     // arms: A1/B1 relaxed, A2/B2 raised to hold the blanket
     var want2 = body2On ? Lv > 0.07 : Lv > 0.11; body2On = want2;      // swapped while the blanket still covers the body
     $('body1').setAttribute('opacity', want2 ? 0 : 1); $('b2wrap').setAttribute('opacity', want2 ? 1 : 0); $('armsWrap').setAttribute('opacity', want2 ? 1 : 0);
-    $('armsRot').setAttribute('transform', 'rotate(' + (86 + Math.sin(time * 9) * 2.2 * smooth(Lv, 0.2, 0.6)).toFixed(2) + ' ' + av.pivot[0] + ' ' + av.pivot[1] + ')');
+    $('armsRot').setAttribute('transform', 'rotate(' + (lerp(108, 84, smooth(Lv, 0.45, 1)) + Math.sin(time * 9) * 2.2 * smooth(Lv, 0.2, 0.6)).toFixed(2) + ' ' + av.pivot[0] + ' ' + av.pivot[1] + ')');
 
     // head: same bitmap, rigid transform only
     if (head.on) {
@@ -562,14 +577,14 @@
     var a2 = smooth(Lv, 0.42, 0.7) * playMix, pulse = 1 + Math.sin(time * 15) * 0.1;
     var sh = $('fxShock'), sk = clamp((time - shockT) / 0.25, 0, 1), shOp = smooth(Lv, 0.04, 0.12) * (1 - smooth(Lv, 0.9, 1)) * playMix;
     sh.setAttribute('opacity', shOp.toFixed(3)); sh.setAttribute('transform', 'translate(300 250) rotate(' + (Math.sin(time * 12) * 5 - 8).toFixed(1) + ' 105 84) scale(' + (0.6 + 0.4 * sk).toFixed(3) + ')');
-    var an = $('fxAnger'); an.setAttribute('opacity', a2.toFixed(3)); an.setAttribute('transform', 'translate(232 356) scale(' + pulse.toFixed(3) + ')');
-    var shk = $('fxShake'); shk.setAttribute('opacity', (a2 * (0.6 + 0.4 * Math.sin(time * 26))).toFixed(3)); shk.setAttribute('transform', 'translate(250 440) rotate(-14) scale(.5)');
-    var sw = $('fxSweat'), sp = (time * 0.8) % 1; sw.setAttribute('opacity', (smooth(Lv, 0.55, 0.8) * playMix * (1 - sp)).toFixed(3)); sw.setAttribute('transform', 'translate(' + (322 - sp * 26) + ' ' + (420 - sp * 34) + ')');
+    var an = $('fxAnger'); an.setAttribute('opacity', a2.toFixed(3)); an.setAttribute('transform', 'translate(150 330) scale(' + pulse.toFixed(3) + ')');
+    var shk = $('fxShake'); shk.setAttribute('opacity', (a2 * (0.6 + 0.4 * Math.sin(time * 26))).toFixed(3)); shk.setAttribute('transform', 'translate(120 440) rotate(-14) scale(.42)');
+    var sw = $('fxSweat'), sp = (time * 0.8) % 1; sw.setAttribute('opacity', (smooth(Lv, 0.55, 0.8) * playMix * (1 - sp)).toFixed(3)); sw.setAttribute('transform', 'translate(' + (268 - sp * 26) + ' ' + (400 - sp * 34) + ')');
     var im = $('fxImpact'), io = playMix * (Lv > 0.9 ? 1 : 0);
-    im.setAttribute('opacity', io.toFixed(3)); if (reveal) im.setAttribute('transform', 'translate(' + (reveal.x - 115) + ' ' + (646 - reveal.h * RS - 176) + ') rotate(' + (Math.sin(time * 9) * 3).toFixed(1) + ' 115 92)');
-    requestAnimationFrame(frame);
+    im.setAttribute('opacity', io.toFixed(3)); if (reveal) im.setAttribute('transform', 'translate(' + (reveal.x - 115) + ' ' + ((reveal.box ? reveal.box.top : 646 - reveal.h * RS) - 168) + ') rotate(' + (Math.sin(time * 9) * 3).toFixed(1) + ' 115 92)');
   }
-  requestAnimationFrame(frame);
+  function loop(t) { frame(t); requestAnimationFrame(loop); }
+  requestAnimationFrame(loop);
 
   // ---------- attract: live QR and rotating invitation ----------
   (function () {
@@ -614,7 +629,7 @@
   addEventListener('blur', function () { if (keyHold) { keyHold = false; pushFan(); } });
 
   // Test hooks used for stills and regression checks.
-  window.WBD = { state: S, test: testSession, end: endSession, freeze: function (v) { freeze = v; }, lift: function () { return L; }, start: startStation,
+  window.WBD = { tick: function (n) { for (var i = 0; i < (n || 1); i++) frame(prev + 40); }, state: S, test: testSession, end: endSession, freeze: function (v) { freeze = v; }, lift: function () { return L; }, start: startStation,
     phase: function (p) { setPhase(p); if (p === 'inserting') setBar(0.6); }, info: function () { return { phase: S.phase, sid: S.sid, hold: S.hold, L: +L.toFixed(3), fan: lastSent, head: head.on, reveal: S.revealId, ably: ablyState, body2: body2On, payoffN: S.payoffN || 0, headHref: ($('head').getAttribute('href') || '').length };  } };
   setPhase('attract');
 })();
