@@ -26,10 +26,10 @@
 </head>
 <body>
 <div id="stage">
-  <video id="vAlive" src="media/alive.mp4" muted playsinline loop preload="auto"></video>
-  <video id="vUp"    src="media/dress.mp4" muted playsinline preload="auto"></video>
-  <video id="vDown"  src="media/dress-rev.mp4" muted playsinline preload="auto"></video>
-  <video id="vHold"  src="media/hold.mp4" muted playsinline loop preload="auto"></video>
+  <video id="vAlive" data-f="alive.mp4"    muted playsinline loop preload="auto"></video>
+  <video id="vUp"    data-f="dress.mp4"    muted playsinline preload="auto"></video>
+  <video id="vDown"  data-f="dress-rev.mp4" muted playsinline preload="auto"></video>
+  <video id="vHold"  data-f="hold.mp4"     muted playsinline loop preload="auto"></video>
 </div>
 <div id="frame"></div>
 <div id="net"></div>
@@ -44,7 +44,24 @@
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var V = { alive: $('vAlive'), up: $('vUp'), down: $('vDown'), hold: $('vHold') };
+
+  // ---------- scene: every scan gets Marilyn or the ship at random (?scene=marilyn / ?scene=titanic to force one) ----------
+  var SCENES = {
+    marilyn: { dir: 'media/',         title: 'Marilyn' },
+    // hold.mp4 here eases from the clip's last frame back `span` seconds and forward again over `dur` seconds,
+    // so a release mid-hold can start the fall from the matching frame.
+    titanic: { dir: 'media/titanic/', title: 'Titanic', holdEase: { span: 140 / 96, dur: 4 } }
+  };
+  var want = new URLSearchParams(location.search).get('scene');
+  var names = Object.keys(SCENES);
+  var sceneName = SCENES[want] ? want : names[Math.floor(Math.random() * names.length)];
+  var scene = SCENES[sceneName];
+  document.querySelectorAll('#stage video').forEach(function (v) { v.src = scene.dir + v.getAttribute('data-f'); });
+  $('stage').style.backgroundImage = 'url(' + scene.dir + 'base.jpg)';
+  document.querySelector('#intro h1').textContent = scene.title;
+  document.title = scene.title;
+
+  var V ={ alive: $('vAlive'), up: $('vUp'), down: $('vDown'), hold: $('vHold') };
   var mode = 'alive';      // alive -> up -> hold ; release: up/hold -> down -> alive
   var pressed = false, token = 0, cur = V.alive;
 
@@ -76,7 +93,11 @@
   }
   function release() {
     if (mode === 'up') { mode = 'down'; show(V.down, Math.max(0, dur(V.down) - V.up.currentTime), false); }
-    else if (mode === 'hold') { mode = 'down'; show(V.down, 0, false); }
+    else if (mode === 'hold') {
+      var h = scene.holdEase, t0 = 0;
+      if (h) t0 = h.span * (1 - Math.cos(2 * Math.PI * (V.hold.currentTime % h.dur) / h.dur)) / 2;
+      mode = 'down'; show(V.down, t0, false);
+    }
   }
   V.up.addEventListener('ended', function () {
     if (mode !== 'up') return;
