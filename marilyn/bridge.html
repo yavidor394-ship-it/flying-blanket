@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marilyn - גשר מיקרוביט</title>
+<style>
+  :root { --ink:#f4efe6; --dim:#9a958c; --ok:#5fd38d; --bad:#ff6b6b; --hot:#ffd166; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:#111; color:var(--ink); font:18px/1.45 system-ui, "Segoe UI", Arial, sans-serif; display:grid; place-items:center; }
+  main { width:min(960px, 94vw); display:grid; grid-template-columns: 1fr 320px; gap:28px; align-items:start; }
+  h1 { margin:0 0 6px; font-size:30px; font-weight:700; }
+  p.sub { margin:0 0 22px; color:var(--dim); }
+  .card { background:#1b1b1b; border:1px solid #2a2a2a; border-radius:14px; padding:18px 20px; margin-bottom:14px; }
+  .row { display:flex; align-items:center; gap:10px; margin:6px 0; }
+  .dot { width:12px; height:12px; border-radius:50%; background:var(--bad); flex:none; }
+  .dot.ok { background:var(--ok); }
+  button { font:inherit; padding:10px 18px; border-radius:10px; border:0; background:var(--ink); color:#111; cursor:pointer; font-weight:600; }
+  button:disabled { opacity:.45; cursor:default; }
+  #big { font-size:54px; font-weight:800; text-align:center; padding:26px 0; border-radius:14px; background:#1b1b1b; border:1px solid #2a2a2a; transition:background .12s; }
+  #big.on { background:var(--hot); color:#111; }
+  #qrbox { background:#fff; border-radius:14px; padding:16px; text-align:center; color:#111; }
+  #qr svg { width:100%; height:auto; display:block; }
+  #qrurl { font-size:13px; word-break:break-all; margin-top:8px; direction:ltr; }
+  .hint { color:var(--dim); font-size:15px; }
+  kbd { background:#2a2a2a; border-radius:5px; padding:1px 7px; font-family:inherit; }
+  #log { font:13px/1.5 ui-monospace, Consolas, monospace; color:var(--dim); max-height:150px; overflow:auto; direction:ltr; text-align:left; white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <h1>מרילין: גשר מיקרוביט</h1>
+    <p class="sub">הדף הזה רץ במחשב שהמיקרוביט של המאוורר מחובר אליו. הוא מעביר כל לחיצה לטלפונים דרך Ably.</p>
+
+    <div id="big">מחכה ללחיצה</div>
+
+    <div class="card">
+      <div class="row"><span class="dot" id="dSerial"></span><span>מיקרוביט: <b id="tSerial">לא מחובר</b></span></div>
+      <div class="row"><span class="dot" id="dAbly"></span><span>Ably: <b id="tAbly">מתחבר...</b></span></div>
+      <div class="row"><span class="dot" id="dPhones"></span><span>טלפונים פתוחים: <b id="tPhones">0</b></span></div>
+      <div class="row" style="margin-top:12px"><button id="connect">חבר מיקרוביט</button></div>
+    </div>
+
+    <div class="card hint">
+      בדיקה בלי כפתור: החזק <kbd>רווח</kbd> במחשב. המאוורר יסתובב והשמלה תעוף בטלפון.<br>
+      בפעם הראשונה בלבד: לחץ "חבר מיקרוביט" ובחר את הלוח. Chrome יזכור אותו בפעמים הבאות.
+    </div>
+    <div class="card"><div id="log"></div></div>
+  </section>
+
+  <aside>
+    <div id="qrbox">
+      <div id="qr"></div>
+      <div id="qrurl"></div>
+    </div>
+    <p class="hint">סרוק עם הטלפון, הנח אותו על הלוח, ולחץ על הכפתור.</p>
+  </aside>
+</main>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@ably/pubsub-device@3.3.0/dist/cdn/ably.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  function log(s) { var el = $('log'); el.textContent = new Date().toLocaleTimeString() + '  ' + s + '\n' + el.textContent.slice(0, 3000); }
+
+  // ---------- QR ----------
+  var phoneUrl = window.PHONE_URL || new URL('index.html', location.href).href;
+  $('qrurl').textContent = phoneUrl;
+  if (window.qrcode) { var q = qrcode(0, 'M'); q.addData(phoneUrl); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); }
+
+  // ---------- state ----------
+  var hw = false, key = false, pressed = false, seq = 0;
+  function setPressed(v, why) {
+    if (v === pressed) return;
+    pressed = v; seq++;
+    $('big').textContent = v ? 'לחוץ! השמלה עפה' : 'מחכה ללחיצה';
+    $('big').className = v ? 'on' : '';
+    publish('press', { on: v, seq: seq });
+    log((v ? 'PRESS' : 'RELEASE') + ' (' + why + ')');
+  }
+  function update(why) { setPressed(hw || key, why); }
+
+  // ---------- Ably ----------
+  var chan = null;
+  function publish(name, data) { if (chan) try { chan.publish(name, data); } catch (e) {} }
+  function phones() {
+    if (!chan) return;
+    chan.presence.get().then(function (m) {
+      var n = m.filter(function (x) { return x.data && x.data.role === 'phone'; }).length;
+      $('tPhones').textContent = n; $('dPhones').className = n ? 'dot ok' : 'dot';
+    }, function () {});
+  }
+  if (!window.ABLY_KEY) { $('tAbly').textContent = 'אין מפתח ב-config.js'; }
+  else if (!window.AblyPubSub) { $('tAbly').textContent = 'אין אינטרנט'; }
+  else {
+    var ably = AblyPubSub.createClient({ key: window.ABLY_KEY, clientId: 'bridge-' + Math.random().toString(36).slice(2, 8) });
+    chan = ably.channels.get(window.CHANNEL || 'marilyn:1');
+    ably.connection.on(function (c) {
+      var ok = c.current === 'connected';
+      $('tAbly').textContent = ok ? 'מחובר' : c.current; $('dAbly').className = ok ? 'dot ok' : 'dot';
+      if (ok) { log('Ably connected'); phones(); }
+    });
+    chan.presence.subscribe(phones);
+    // Show presses that bridge.ps1 sends, so this screen still says when the dress is flying.
+    chan.subscribe('press', function (m) {
+      if (m.connectionId === ably.connection.id || !m.data || typeof m.data.on !== 'boolean') return;
+      $('big').textContent = m.data.on ? 'לחוץ! השמלה עפה' : 'מחכה ללחיצה'; $('big').className = m.data.on ? 'on' : '';
+      log((m.data.on ? 'PRESS' : 'RELEASE') + ' (micro:bit)');
+    });
+    // The micro:bit is normally read by bridge.ps1, which publishes the presses itself.
+    // This page only keeps a press alive while it is the one pressing (Space test or its own serial link).
+    setInterval(function () { if (pressed) publish('state', { on: true, seq: seq }); }, 1000);
+  }
+
+  // ---------- Web Serial to the fan micro:bit ----------
+  var conn = $('connect'), port = null;
+  function serialUi(ok, txt) { $('tSerial').textContent = txt; $('dSerial').className = ok ? 'dot ok' : 'dot'; conn.disabled = ok || !('serial' in navigator); conn.textContent = ok ? 'מחובר' : 'חבר מיקרוביט'; }
+  function sendCmd(c) {
+    if (!port || !port.writable) return;
+    try { var w = port.writable.getWriter(); w.write(new TextEncoder().encode(c + '\n')).then(function () { w.releaseLock(); }, function () { try { w.releaseLock(); } catch (e) {} }); } catch (e) {}
+  }
+  async function readLoop() {
+    var dec = new TextDecoder(), buf = '';
+    try {
+      var reader = port.readable.getReader();
+      for (;;) {
+        var r = await reader.read(); if (r.done) break;
+        rxBytes += r.value.length;
+        buf += dec.decode(r.value, { stream: true });
+        var parts = buf.split(/\r?\n/); buf = parts.pop();
+        parts.forEach(function (ln) { ln = ln.trim(); if (ln) rxLast = ln.slice(0, 40); if (ln === '1' || ln === '0') { hw = ln === '1'; update('micro:bit'); } });
+      }
+      reader.releaseLock();
+    } catch (e) { /* unplugged */ }
+    port = null; hw = false; update('unplugged'); serialUi(false, 'התנתק'); log('micro:bit disconnected');
+  }
+  var rxBytes = 0, rxLast = '', rxShown = -1;
+  async function openPort(p) {
+    port = p; await port.open({ baudRate: 115200 });
+    try { await port.setSignals({ dataTerminalReady: true, requestToSend: true }); } catch (e) {}
+    serialUi(true, 'מחובר'); log('micro:bit connected'); readLoop();
+  }
+  // What the micro:bit is sending, every 3 s: shows in the log and in the status line.
+  setInterval(function () {
+    if (!port) return;
+    $('tSerial').textContent = 'מחובר · התקבל: ' + (rxLast || 'כלום');
+    if (rxBytes !== rxShown) { log('micro:bit -> ' + rxBytes + ' bytes, last line: ' + (rxLast || '-')); rxShown = rxBytes; }
+  }, 3000);
+  function autoConnect() {
+    if (port || !('serial' in navigator)) return;
+    navigator.serial.getPorts().then(function (list) {
+      var mb = list.filter(function (p) { var i = p.getInfo(); return !i.usbVendorId || i.usbVendorId === 0x0d28; });
+      if (mb.length && !port) return openPort(mb[0]);
+    }).catch(function () { port = null; serialUi(false, 'תפוס בחלון אחר'); });
+  }
+  conn.addEventListener('click', async function () { if (port) return; try { await openPort(await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x0d28 }] })); } catch (e) { port = null; serialUi(false, 'לא נבחר'); } });
+  // No auto-connect: bridge.ps1 holds the micro:bit's USB port. The button stays as a manual fallback.
+  serialUi(false, 'דרך חלון bridge.bat');
+  if (!('serial' in navigator)) conn.disabled = true;
+
+  // ---------- Space = test press (also spins the fan through the micro:bit) ----------
+  var keyTimer = null;
+  addEventListener('keydown', function (e) {
+    if (e.code !== 'Space' || e.repeat) return; e.preventDefault();
+    key = true; update('Space'); sendCmd('N');
+    clearInterval(keyTimer); keyTimer = setInterval(function () { sendCmd('N'); }, 1500);
+  });
+  addEventListener('keyup', function (e) {
+    if (e.code !== 'Space') return; e.preventDefault();
+    key = false; clearInterval(keyTimer); sendCmd('F'); update('Space');
+  });
+  addEventListener('blur', function () { if (key) { key = false; clearInterval(keyTimer); sendCmd('F'); update('blur'); } });
+  addEventListener('beforeunload', function () { sendCmd('F'); publish('press', { on: false, seq: ++seq }); });
+})();
+</script>
+</body>
+</html>
