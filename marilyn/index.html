@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#000000">
+<!-- cream, like the poster: on iPhone (where a page cannot hide Safari's bars) the bars take this color and blend in -->
+<meta name="theme-color" content="#efe3c6">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Marilyn</title>
 <style>
-  html, body { margin:0; height:100%; background:#000; overflow:hidden; overscroll-behavior:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+  html, body { margin:0; height:100%; background:#efe3c6; overflow:hidden; overscroll-behavior:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
   #stage { position:fixed; inset:0; background:#efe3c6 url(media/base.jpg) center/contain no-repeat; }
   #stage video { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; opacity:0; pointer-events:none; }
   #stage video.on { opacity:1; }
@@ -97,11 +98,26 @@
   var wake = null;
   function keepAwake() { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (w) { wake = w; }, function () {}); }
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { keepAwake(); if (cur) cur.play().catch(function () {}); } });
+  // Full screen with no browser bars: works on Android (and iPad). iPhone Safari does not allow it for pages.
+  function goFullscreen() {
+    var de = document.documentElement;
+    var req = de.requestFullscreen || de.webkitRequestFullscreen;
+    if (!req) return;
+    try {
+      var r = req.call(de, { navigationUI: 'hide' });
+      var lock = function () { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('portrait').catch(function () {}); };
+      if (r && r.then) r.then(lock, function () {}); else lock();
+    } catch (e) {}
+  }
+  // If the visitor leaves full screen (back gesture), the next tap anywhere puts it back.
+  document.addEventListener('click', function (e) {
+    if (e.target !== $('go') && $('intro').classList.contains('gone') && !document.fullscreenElement && !document.webkitFullscreenElement) goFullscreen();
+  });
   $('go').addEventListener('click', function () {
     Object.keys(V).forEach(function (k) { var o = V[k]; o.play().then(function () { if (o !== V.alive) o.pause(); }, function () {}); });
     show(V.alive, 0, true);
     keepAwake();
-    var de = document.documentElement; if (de.requestFullscreen) de.requestFullscreen().catch(function () {});
+    goFullscreen();
     $('intro').classList.add('gone');
   });
   // The living loop already runs behind the intro.
