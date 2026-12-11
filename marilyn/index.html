@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Marilyn</title>
+<style>
+  html, body { margin:0; height:100%; background:#000; overflow:hidden; overscroll-behavior:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+  #stage { position:fixed; inset:0; background:#efe3c6 url(media/base.jpg) center/contain no-repeat; }
+  #stage video { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; opacity:0; pointer-events:none; }
+  #stage video.on { opacity:1; }
+  #stage video.fade { transition:opacity .28s ease; }
+  /* printed-poster edge: cream margin with a thin ink rule */
+  #frame { position:fixed; inset:0; pointer-events:none; box-shadow: inset 0 0 0 9px #efe3c6, inset 0 0 0 12px #1a1614, inset 0 0 40px 10px rgba(80,50,20,.18); }
+  #intro { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; padding:0 28px 14vh; gap:14px; text-align:center;
+           background:linear-gradient(to top, rgba(239,227,198,.97) 0%, rgba(239,227,198,.85) 38%, rgba(239,227,198,0) 62%); color:#1a1614; font:600 17px/1.45 Georgia, "Times New Roman", serif; transition:opacity .5s; }
+  #intro.gone { opacity:0; pointer-events:none; }
+  #intro h1 { margin:0; font:400 34px/1 Impact, "Arial Black", sans-serif; letter-spacing:.06em; }
+  #intro button { font:700 18px/1 Impact, "Arial Black", sans-serif; letter-spacing:.12em; padding:16px 38px; border:3px solid #1a1614; border-radius:4px; background:#c92a2c; color:#efe3c6; box-shadow:5px 5px 0 #1a1614; }
+  #net { position:fixed; left:22px; bottom:22px; width:8px; height:8px; border-radius:50%; background:#ff6b6b; opacity:.55; }
+  #net.ok { background:#5fd38d; opacity:.35; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <video id="vAlive" src="media/alive.mp4" muted playsinline loop preload="auto"></video>
+  <video id="vUp"    src="media/dress.mp4" muted playsinline preload="auto"></video>
+  <video id="vDown"  src="media/dress-rev.mp4" muted playsinline preload="auto"></video>
+  <video id="vHold"  src="media/hold.mp4" muted playsinline loop preload="auto"></video>
+</div>
+<div id="frame"></div>
+<div id="net"></div>
+<div id="intro">
+  <h1>Marilyn</h1>
+  <div>הניחו את הטלפון על הלוח, מעל המאוורר,<br>ולחצו על הכפתור.</div>
+  <button id="go">התחל</button>
+</div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@ably/pubsub-device@3.3.0/dist/cdn/ably.min.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var V = { alive: $('vAlive'), up: $('vUp'), down: $('vDown'), hold: $('vHold') };
+  var mode = 'alive';      // alive -> up -> hold ; release: up/hold -> down -> alive
+  var pressed = false, token = 0, cur = V.alive;
+
+  // Show `el` from time `t`. The swap happens only once the new video has a frame at t,
+  // so the picture never flashes black. From the alive loop we crossfade, because its
+  // current frame is close to, but not exactly, the first frame of the dress clip.
+  function show(el, t, fade) {
+    var my = ++token;
+    try { el.currentTime = t; } catch (e) {}
+    var p = el.play(); if (p && p.catch) p.catch(function () {});
+    var done = false;
+    function swap() {
+      if (done || my !== token) return; done = true;
+      el.classList.toggle('fade', !!fade);
+      el.classList.add('on');
+      Object.keys(V).forEach(function (k) { var o = V[k]; if (o !== el) { o.classList.remove('on'); if (o !== V.alive) o.pause(); } });
+      if (el !== V.alive) setTimeout(function () { if (my === token) V.alive.pause(); }, fade ? 320 : 0);
+      cur = el;
+    }
+    if (el.requestVideoFrameCallback) el.requestVideoFrameCallback(swap);
+    el.addEventListener('seeked', function f() { el.removeEventListener('seeked', f); setTimeout(swap, 30); });
+    setTimeout(swap, 250);   // fallback
+  }
+  function dur(el) { return isFinite(el.duration) && el.duration > 0 ? el.duration : 5; }
+
+  function press() {
+    if (mode === 'alive') { mode = 'up'; show(V.up, 0, true); }
+    else if (mode === 'down') { mode = 'up'; show(V.up, Math.max(0, dur(V.up) - V.down.currentTime), false); }
+  }
+  function release() {
+    if (mode === 'up') { mode = 'down'; show(V.down, Math.max(0, dur(V.down) - V.up.currentTime), false); }
+    else if (mode === 'hold') { mode = 'down'; show(V.down, 0, false); }
+  }
+  V.up.addEventListener('ended', function () {
+    if (mode !== 'up') return;
+    if (pressed) { mode = 'hold'; if (V.hold.readyState >= 2) show(V.hold, 0, false); }
+    else release();
+  });
+  V.down.addEventListener('ended', function () { if (mode === 'down') { mode = 'alive'; show(V.alive, 0, false); } });
+
+  var lastMsg = 0;
+  function setPressed(v) {
+    lastMsg = Date.now();
+    if (v === pressed) return;
+    pressed = v; v ? press() : release();
+  }
+  // If the computer goes quiet while the button is down, let the dress fall.
+  setInterval(function () { if (pressed && Date.now() - lastMsg > 3500) { pressed = false; release(); } }, 500);
+
+  // ---------- start: unlock video playback and keep the screen awake ----------
+  var wake = null;
+  function keepAwake() { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (w) { wake = w; }, function () {}); }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { keepAwake(); if (cur) cur.play().catch(function () {}); } });
+  $('go').addEventListener('click', function () {
+    Object.keys(V).forEach(function (k) { var o = V[k]; o.play().then(function () { if (o !== V.alive) o.pause(); }, function () {}); });
+    show(V.alive, 0, true);
+    keepAwake();
+    var de = document.documentElement; if (de.requestFullscreen) de.requestFullscreen().catch(function () {});
+    $('intro').classList.add('gone');
+  });
+  // The living loop already runs behind the intro.
+  V.alive.play().then(function () { V.alive.classList.add('on'); }, function () {});
+
+  // ---------- Ably ----------
+  if (window.ABLY_KEY && window.AblyPubSub && !/[?&]sim\b/.test(location.search)) {
+    var ably = AblyPubSub.createClient({ key: window.ABLY_KEY, clientId: 'phone-' + Math.random().toString(36).slice(2, 8) });
+    var chan = ably.channels.get(window.CHANNEL || 'marilyn:1');
+    ably.connection.on(function (c) { $('net').className = c.current === 'connected' ? 'ok' : ''; });
+    chan.subscribe(function (m) { if (m.data && typeof m.data.on === 'boolean') setPressed(m.data.on); });
+    chan.presence.enter({ role: 'phone' }).catch(function () {});
+  }
+
+  // ---------- test without the board: ?test in the address, then hold the screen or Space ----------
+  if (/[?&]test\b/.test(location.search)) {
+    var hold = function (v) { return function (e) { if (e.type === 'keydown' && (e.code !== 'Space' || e.repeat)) return; if (e.type === 'keyup' && e.code !== 'Space') return; setPressed(v); lastMsg = Date.now() + 1e9 * (v ? 1 : 0); }; };
+    addEventListener('pointerdown', function (e) { if (e.target.id !== 'go') hold(true)(e); });
+    addEventListener('pointerup', hold(false)); addEventListener('pointercancel', hold(false));
+    addEventListener('keydown', hold(true)); addEventListener('keyup', hold(false));
+  }
+  // ---------- simulation: simulation.html drives this page inside a frame ----------
+  if (/[?&]sim\b/.test(location.search)) {
+    $('intro').classList.add('gone');
+    addEventListener('message', function (e) { if (e.data && typeof e.data.on === 'boolean') { setPressed(e.data.on); if (e.data.on) lastMsg = Date.now() + 1e9; } });
+  }
+  window.__m = { info: function () { return { mode: mode, pressed: pressed, t: cur && cur.currentTime, cur: cur && cur.id }; }, set: setPressed };
+})();
+</script>
+</body>
+</html>
