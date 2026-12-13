@@ -50,7 +50,8 @@
     marilyn: { dir: 'media/',         title: 'Marilyn' },
     // hold.mp4 here eases from the clip's last frame back `span` seconds and forward again over `dur` seconds,
     // so a release mid-hold can start the fall from the matching frame.
-    titanic: { dir: 'media/titanic/', title: 'Titanic', holdEase: { span: 140 / 96, dur: 4 } }
+    titanic: { dir: 'media/titanic/', title: 'Titanic', holdEase: { span: 140 / 96, dur: 4 } },
+    balloon: { dir: 'media/balloon/', title: 'Around the World', holdEase: { span: 24 / 96, dur: 4 } }   // hold uses only the empty-sky end
   };
   var want = new URLSearchParams(location.search).get('scene');
   var names = Object.keys(SCENES);
